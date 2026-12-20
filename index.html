@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PINN Çözücü · denklemini yaz, çözümünü gör</title>
+<meta name="claude:search" content="Kullanıcının yazdığı kısmi diferansiyel denklemi fizik bilgilendirmeli sinir ağı (PINN) ile doğrudan tarayıcıda çözen etkileşimli bir araç. Denklem, başlangıç ve sınır koşulları girilir; eğitim canlı izlenir, çözüm haritaları, zaman kesitleri, rezidü ve kayıp eğrileri gösterilir. Burgers, ısı, dalga, Allen-Cahn ve KdV gibi hazır örnekler içerir.">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="ust">
+  <div class="ust-ic">
+    <div>
+      <h1>PINN Çözücü</h1>
+      <p class="alt">Kısmi diferansiyel denkleminizi yazın; fizik bilgilendirmeli sinir ağı (PINN) doğrudan bu tarayıcıda eğitilsin, sonuçları grafiklerle görün.</p>
+    </div>
+  </div>
+</header>
+
+<main class="yerlesim">
+  <!-- SOL: FORM -->
+  <aside class="panel form-panel">
+    <div class="ust-baslik">Denklem</div>
+    <label class="tam">Hazır örnek
+      <select id="ornek"></select>
+    </label>
+    <label class="tam">Denklem <span class="ipucu-metin">(x, t, u, u_t, u_tt, u_x, u_xx, u_xxx ...)</span>
+      <input id="denklem" class="mono" spellcheck="false" autocomplete="off">
+    </label>
+    <div id="onizleme" class="onizleme"></div>
+    <div id="denklemHata" class="hata" hidden></div>
+
+    <div class="ust-baslik">Bölge</div>
+    <div class="satir3">
+      <label>x min<input id="x_min" type="number" step="any"></label>
+      <label>x max<input id="x_max" type="number" step="any"></label>
+      <label>t max<input id="t_max" type="number" step="any"></label>
+    </div>
+
+    <div class="ust-baslik">Koşullar</div>
+    <label class="tam">Başlangıç koşulu u(x, 0) =<input id="ic" class="mono" spellcheck="false"></label>
+    <label class="tam" id="ictKutu" hidden>İkinci başlangıç koşulu u<sub>t</sub>(x, 0) =<input id="ic_t" class="mono" spellcheck="false"></label>
+    <label class="tam">Sınır koşulu türü
+      <select id="sinirTur">
+        <option value="dirichlet">Dirichlet: u değeri verilir</option>
+        <option value="neumann">Neumann: u_x değeri verilir</option>
+        <option value="periyodik">Periyodik: u(x_min) = u(x_max)</option>
+      </select>
+    </label>
+    <div class="satir2" id="sinirKutu">
+      <label><span id="solEtiket">u(x_min, t)</span><input id="sol" class="mono" spellcheck="false"></label>
+      <label><span id="sagEtiket">u(x_max, t)</span><input id="sag" class="mono" spellcheck="false"></label>
+    </div>
+    <label class="tam">Analitik çözüm (isteğe bağlı) u(x, t) =<input id="analitik" class="mono" spellcheck="false" placeholder="boşsa sayısal referans hesaplanır"></label>
+
+    <details class="gelismis">
+      <summary>Ağ ve eğitim ayarları</summary>
+      <div class="satir2">
+        <label>Gizli katman<input id="katman" type="number" min="1" max="8"></label>
+        <label>Nöron<input id="noron" type="number" min="4" max="128"></label>
+        <label>Epoch (Adam)<input id="epoch" type="number" min="100" max="20000" step="100"></label>
+        <label>Başlangıç noktası N<sub>0</sub><input id="n_0" type="number" min="32" max="1000" step="32"></label>
+        <label>Öğrenme oranı<input id="lr" type="number" step="any"></label>
+        <label>İç nokta N<sub>f</sub><input id="n_f" type="number" min="200" max="8000" step="200"></label>
+        <label>IC ağırlığı<input id="agirlik_ic" type="number" step="any"></label>
+        <label>BC ağırlığı<input id="agirlik_bc" type="number" step="any"></label>
+      </div>
+      <label class="tam">Tohumlar (virgülle, en fazla 5)<input id="tohumlar" class="mono"></label>
+    </details>
+
+    <div class="dugmeler">
+      <button id="cozDugme" class="dugme">Çöz</button>
+      <button id="durDugme" class="dugme ikincil" hidden>Durdur</button>
+    </div>
+    <div id="durum" class="durum"></div>
+    <div class="ilerleme" hidden id="ilerlemeKutu"><div id="ilerlemeCubuk"></div></div>
+  </aside>
+
+  <!-- SAĞ: SONUÇLAR -->
+  <section id="sonuclar" class="sonuclar">
+    <div class="panel bos" id="bosDurum">
+      <h2>Nasıl çalışır?</h2>
+      <ol>
+        <li>Soldan hazır bir örnek seçin ya da kendi denkleminizi yazın. Türevleri <code>u_t</code>, <code>u_xx</code> gibi yazın; <code>^</code> üs, <code>pi</code>, <code>sin</code>, <code>exp</code> kullanılabilir.</li>
+        <li>Site denklemi ayrıştırır ve PINN'in rezidü fonksiyonunu o denkleme göre <strong>otomatik üretir</strong>. Gereken türevler (u<sub>x</sub>, u<sub>xx</sub>, u<sub>t</sub> ...) ağın içinden zincir kuralıyla hesaplanır. Üretilen kodu sonuç ekranında görebilirsiniz.</li>
+        <li>Ağ, TensorFlow.js ile <strong>bu tarayıcıda</strong> eğitilir; hiçbir veri dışarı gönderilmez. Kayıp eğrisi eğitim sürerken canlı çizilir. Süre bilgisayarınıza bağlıdır: ısı denklemi gibi yumuşak çözümler genelde birkaç on saniye, Burgers gibi şok içerenler birkaç dakika sürer.</li>
+        <li>Analitik çözüm verirseniz onunla, vermezseniz sonlu farklarla hesaplanan sayısal referansla karşılaştırılır.</li>
+      </ol>
+      <p class="aciklama" id="arkaUc">TensorFlow.js yükleniyor…</p>
+    </div>
+
+    <div class="panel" id="baslikKart" hidden>
+      <div class="ust-baslik">İleri problem</div>
+      <h2 class="buyuk" id="baslik"></h2>
+      <div class="denklem-kutu" id="baslikDenklem"></div>
+      <p class="aciklama" id="baslikAciklama"></p>
+    </div>
+
+    <div class="panel" id="kodKart" hidden>
+      <div class="ust-baslik">Sitenin denklemden anladığı</div>
+      <div class="iki-sutun ince">
+        <div>
+          <p class="aciklama">Rezidü (sıfıra eşitlenmiş biçim)</p>
+          <div class="denklem-kutu kucuk" id="rezidu"></div>
+          <p class="aciklama">Otomatik türevle hesaplanacak türevler</p>
+          <div id="turevListe" class="cipler"></div>
+        </div>
+        <div>
+          <p class="aciklama">Bu denklem için çalışma anında üretilen rezidü fonksiyonu</p>
+          <pre class="kod" id="uretilenKod"></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="kartlar" id="kartlar" hidden></div>
+
+    <div class="panel" id="kosuKart" hidden>
+      <div class="ust-baslik">Koşular</div>
+      <div class="tablo-kap"><table class="tablo" id="kosuTablo"></table></div>
+    </div>
+
+    <div class="iki-sutun" id="egriler" hidden>
+      <div class="panel"><div class="ust-baslik">Eğitim kaybı</div><div id="gKayip" class="grafik"></div></div>
+      <div class="panel"><div class="ust-baslik">Doğrulama hatası</div><div id="gDogrulama" class="grafik"></div></div>
+    </div>
+
+    <div class="panel" id="cozumKart" hidden>
+      <div class="ust-baslik satirli">Çözüm · tohum <select id="tohumSec"></select></div>
+      <div class="iki-sutun">
+        <figure class="genis"><div id="gHarita" class="grafik"></div><figcaption>Çözümün uzay–zaman görünümü</figcaption></figure>
+        <figure class="genis"><div id="gKesit" class="grafik"></div><figcaption>Seçilmiş zamanlarda kesitler</figcaption></figure>
+        <figure><div id="gRezidu" class="grafik kare"></div><figcaption>Denklem rezidüelinin dağılımı</figcaption></figure>
+        <figure><div id="gBilesen" class="grafik kare"></div><figcaption>Eğitim boyunca yakınsama (kayıp bileşenleri)</figcaption></figure>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.1.1/plotly.min.js"></script>
+<script src="denklem.js"></script>
+<script src="pinn.js"></script>
+<script src="referans.js"></script>
+<script src="ornekler.js"></script>
+<script src="uygulama.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+// Hazır örnekler. Kullanıcı birini seçince form bu değerlerle dolar; istediği alanı değiştirebilir.
+window.ORNEKLER = [
+  { ad: 'Burgers', denklem: 'u_t + u*u_x - (0.01/pi)*u_xx = 0', ic: '-sin(pi*x)',
+    sinir: { tur: 'dirichlet', sol: '0', sag: '0' }, x_min: -1, x_max: 1, t_max: 1, epoch: 5000, n_f: 3000, noron: 32,
+    aciklama: 'Alanın referans problemi. Denklem ve koşullar bilinir, çözüm aranır. t ≈ 0,4 civarında şoka benzeyen dik bir geçiş oluşur.' },
+  { ad: 'Isı denklemi', denklem: 'u_t = 0.1*u_xx', ic: 'sin(pi*x)', analitik: 'exp(-0.1*pi^2*t)*sin(pi*x)',
+    sinir: { tur: 'dirichlet', sol: '0', sag: '0' }, x_min: 0, x_max: 1, t_max: 1, epoch: 1500,
+    aciklama: 'Difüzyonla sönümlenen sinüs profili. Analitik çözümü bilindiği için hata doğrudan ölçülür.' },
+  { ad: 'Dalga denklemi', denklem: 'u_tt = u_xx', ic: 'sin(pi*x)', ic_t: '0', analitik: 'cos(pi*t)*sin(pi*x)',
+    sinir: { tur: 'dirichlet', sol: '0', sag: '0' }, x_min: 0, x_max: 1, t_max: 1, epoch: 2500,
+    aciklama: 'Zamanda ikinci mertebe: u_tt olduğu için site ikinci bir başlangıç koşulu u_t(x,0) ister.' },
+  { ad: 'Adveksiyon', denklem: 'u_t + u_x = 0', ic: 'sin(pi*x)', analitik: 'sin(pi*(x - t))',
+    sinir: { tur: 'periyodik' }, x_min: -1, x_max: 1, t_max: 1, epoch: 3000,
+    aciklama: 'Profil şeklini koruyarak sağa taşınır. Periyodik sınır koşulu kullanılır.' },
+  { ad: 'Allen-Cahn', denklem: 'u_t - 0.0001*u_xx + 5*u^3 - 5*u = 0', ic: 'x^2*cos(pi*x)',
+    sinir: { tur: 'periyodik' }, x_min: -1, x_max: 1, t_max: 1, epoch: 5000, n_f: 3000, noron: 32,
+    aciklama: 'Faz ayrışmasını modelleyen tepkime-difüzyon denklemi; keskin iç geçiş katmanları oluşur ve PINN için zordur.' },
+  { ad: 'Fisher-KPP', denklem: 'u_t = 0.01*u_xx + u*(1 - u)', ic: 'exp(-50*x^2)',
+    sinir: { tur: 'neumann', sol: '0', sag: '0' }, x_min: -1, x_max: 1, t_max: 3, epoch: 3000,
+    aciklama: 'Yayılan popülasyon cephesi. Uçlarda akı sıfır (Neumann) koşulu kullanılır.' },
+  { ad: 'KdV', denklem: 'u_t + u*u_x + 0.0025*u_xxx = 0', ic: 'cos(pi*x)',
+    sinir: { tur: 'periyodik' }, x_min: -1, x_max: 1, t_max: 1, epoch: 5000, n_f: 3000, noron: 32,
+    aciklama: 'Üçüncü mertebe uzay türevi içeren sığ su dalgası denklemi; soliton dizileri oluşur.' },
+  { ad: 'Kendi denkleminiz', denklem: '', ic: '', sinir: { tur: 'dirichlet', sol: '0', sag: '0' }, x_min: -1, x_max: 1, t_max: 1,
+    aciklama: 'Kullanıcı tanımlı denklem.' },
+];
+window.VARSAYILAN_AYAR = { katman: 3, noron: 24, epoch: 2000, lr: 0.002, n_f: 2000, n_0: 128,
+  agirlik_ic: 10, agirlik_bc: 10, tohumlar: '1234' };
